@@ -1,0 +1,63 @@
+ . Créer le namespace de test
+kubectl create namespace downscaler-test
+
+
+2. Créer directement le Deployment
+Copie-colle cette commande :
+
+
+kubectl apply -f - <<'EOF'
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: test-downscaler
+  namespace: downscaler-test
+  annotations:
+    downscaler/force-downtime: "true"
+    downscaler/grace-period: "0s"
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: test-downscaler
+  template:
+    metadata:
+      labels:
+        app: test-downscaler
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:stable
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+EOF
+
+
+3. Vérifier le Deployment
+kubectl get deployment -n downscaler-test
+
+
+Pour vérifier les Pods :
+kubectl get pods -n downscaler-test
+
+
+4. Observer le comportement de GoKubeDownscaler
+kubectl logs -n <NAMESPACE> deployment/<DEPLOYMENT_NAME> -f
+
+
+Puis :
+kubectl get deployment test-downscaler -n downscaler-test -w
+
+
+Attention : si ton GoKubeDownscaler est encore en Dry Run, les replicas resteront à 3. C'est normal : il faut d'abord vérifier ses logs avant de désactiver ce mode.
+5. Nettoyer le test
+Lorsque tu as terminé :
+kubectl delete namespace downscaler-test
+
+
+Une précision importante : comme ton installation surveille tous les namespaces, vérifie d'abord que GoKubeDownscaler ne considère pas déjà ce namespace comme exclu. Et si Argo CD gère également ce Deployment, évite qu'une synchronisation le recrée après sa suppression.
